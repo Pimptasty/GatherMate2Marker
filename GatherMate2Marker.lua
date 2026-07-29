@@ -1,3 +1,8 @@
+-- GetAddOnMetadata moved into the C_AddOns namespace and the old global has since been
+-- removed outright, so calling it errors out the whole file on load. Fall through to the
+-- global on the older clients that never had C_AddOns.
+local GetAddOnMetadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+
 local addonNameFull = GetAddOnMetadata('GatherMate2Marker', 'X-FullName')
 local addonVersion = GetAddOnMetadata('GatherMate2Marker', 'Version')
 local addonAuthor = GetAddOnMetadata('GatherMate2Marker', 'Author')
@@ -10,6 +15,9 @@ local AceConfigRegistry = LibStub("AceConfigRegistry-3.0")
 local AceConfigDialog = LibStub("AceConfigDialog-3.0")
 
 local profile = {}
+
+-- category ID handed back by AceConfigDialog:AddToBlizOptions, needed to open the Settings UI
+local optionsCategoryID
 
 GM_Display, GM_Display_addMiniMapPinStub = nil
 PinDB, GM2_DB = nil
@@ -305,7 +313,7 @@ function GatherMate2Marker:OnInitialize()
     self.db.RegisterCallback(self, 'OnProfileReset', 'ResetConfig')
 
     AceConfigRegistry:RegisterOptionsTable(addonNameFull, generalOptions)
-    AceConfigDialog:AddToBlizOptions(addonNameFull, addonNameFull)
+    optionsCategoryID = select(2, AceConfigDialog:AddToBlizOptions(addonNameFull, addonNameFull))
 
     AceConfigRegistry:RegisterOptionsTable("GM2M/Help", helpOptions)
     AceConfigDialog:AddToBlizOptions("GM2M/Help", "Help / FAQ", addonNameFull)
@@ -433,35 +441,23 @@ function GatherMate2Marker:SetResetTimeInMinutes(info, val)
     self:RefreshConfig()    
 end
 
-local function ScrollToCategory(panelName, offset)
-    local idx = 0
-    InterfaceOptionsFrameAddOnsListScrollBar:SetValue(0)
-    for i,cat in ipairs(INTERFACEOPTIONS_ADDONCATEGORIES) do 
-        if not cat.hidden then 
-            idx = idx + 1
-            if cat.name == panelName then
-                break
-            end
-        end
-    end
-
-    local numbuttons = #(InterfaceOptionsFrameAddOns.buttons)
-    if idx and numbuttons and idx > numbuttons then
-        local btnHeight = InterfaceOptionsFrameAddOns.buttons[1]:GetHeight()
-        InterfaceOptionsFrameAddOnsListScrollBar:SetValue((offset+idx-numbuttons)*btnHeight)
-    end
-end
-
 function GatherMate2Marker:ToggleOptions()
-	showOptionsPanel = not showOptionsPanel
-	if showOptionsPanel then
-		InterfaceOptionsFrame_Show()
-		ScrollToCategory(addonNameFull)
-		InterfaceOptionsFrame_OpenToCategory(addonNameFull)
-		InterfaceOptionsFrame_OpenToCategory(addonNameFull)
+	-- Clients running the Settings UI dropped the whole legacy InterfaceOptions API --
+	-- InterfaceOptionsFrame_Show, InterfaceOptionsFrame_OpenToCategory,
+	-- INTERFACEOPTIONS_ADDONCATEGORIES and InterfaceOptionsFrameAddOns are all gone, so the
+	-- old panel scrolling workaround went with them. The Settings panel handles this itself.
+	if Settings and Settings.OpenToCategory then
+		Settings.OpenToCategory(optionsCategoryID or addonNameFull)
 	else
+		-- Legacy clients that still ship the InterfaceOptions frames.
+		showOptionsPanel = not showOptionsPanel
 		InterfaceOptionsFrame_Show()
-	end 
+		if showOptionsPanel then
+			-- called twice on purpose: the first call only expands the parent category
+			InterfaceOptionsFrame_OpenToCategory(addonNameFull)
+			InterfaceOptionsFrame_OpenToCategory(addonNameFull)
+		end
+	end
 end
 
 function GatherMate2Marker:RefreshConfig()

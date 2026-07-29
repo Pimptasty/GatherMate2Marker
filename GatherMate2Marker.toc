@@ -1,9 +1,9 @@
-## Interface: 30402
+## Interface: 11509, 20506, 30405, 40402, 50504
 ## Title: GatherMate2Marker
 ## X-FullName: GatherMate 2 Marker
 ## Author: Froboz @ Old Blanchy (WotLK Classic)
 ## Notes: Mark mini-map nodes as seen. Requires GatherMate2.
-## Version: 1.0.19
+## Version: 1.0.20
 ## Dependencies: GatherMate2
 ## SavedVariables: GatherMate2MarkerDB
 ## X-Curse-Project-ID: 565501
